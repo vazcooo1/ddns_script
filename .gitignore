@@ -1,0 +1,11 @@
+/ddns-service
+/ddns-service.exe
+/dist/
+/build/
+*.log
+config.yaml
+state.json
+.idea/
+.vscode/
+.claude/
+*.swp

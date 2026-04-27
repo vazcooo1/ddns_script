@@ -1,0 +1,28 @@
+[Unit]
+Description=Cloudflare Dynamic DNS updater
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/ddns-service run
+Restart=on-failure
+RestartSec=5s
+User=ddns
+Group=ddns
+LoadCredentialEncrypted=cf_token:/etc/ddns-service/credentials/cf_token.cred
+ReadWritePaths=/var/lib/ddns-service /var/log/ddns-service
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

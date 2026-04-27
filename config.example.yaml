@@ -1,0 +1,42 @@
+# ddns-service — example config (Windows / NSSM)
+# The real config is written by `ddns-service setup` to
+# %ProgramData%\ddns-service\config.yaml. This file is only a reference.
+# For Linux see config.example.linux.yaml.
+
+cloudflare:
+  zone: example.com
+  zone_id: ""               # filled in by `setup`
+  record: home.example.com
+  record_id_v4: ""          # filled in by `setup`
+  record_id_v6: ""          # filled in by `setup` (empty if IPv6 disabled)
+  api_token_secret: ""      # platform-encrypted token blob (Windows only; Linux uses /etc/ddns-service/credentials/cf_token.cred)
+  proxied: false            # set "orange cloud" at setup time; not touched on updates
+  ttl: 300
+
+ip:
+  enable_ipv4: true
+  enable_ipv6: true
+  providers_v4:
+    - https://api.ipify.org
+    - https://ipv4.icanhazip.com
+    - https://1.1.1.1/cdn-cgi/trace
+  providers_v6:
+    - https://api6.ipify.org
+    - https://ipv6.icanhazip.com
+
+service:
+  poll_interval: 5m
+  netchange_debounce: 15s
+  http_timeout: 10s
+  retry_attempts: 3
+  retry_base_delay: 2s
+
+logging:
+  path: C:\ProgramData\ddns-service\logs\ddns.log
+  max_size_mb: 10
+  max_backups: 5
+  max_age_days: 30
+  level: info               # debug | info | warn | error
+
+state:
+  path: C:\ProgramData\ddns-service\state.json
