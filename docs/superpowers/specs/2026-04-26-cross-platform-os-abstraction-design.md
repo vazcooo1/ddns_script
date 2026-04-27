@@ -206,8 +206,8 @@ Windows:
 package setup
 
 import (
-    "github.com/nacho/ddns_script/internal/config"
-    "github.com/nacho/ddns_script/internal/secret"
+    "github.com/vazcooo1/ddns_script/internal/config"
+    "github.com/vazcooo1/ddns_script/internal/secret"
 )
 
 func storeToken(cfg *config.Config, token string) error {
@@ -229,8 +229,8 @@ import (
     "fmt"
     "os"
 
-    "github.com/nacho/ddns_script/internal/config"
-    "github.com/nacho/ddns_script/internal/secret"
+    "github.com/vazcooo1/ddns_script/internal/config"
+    "github.com/vazcooo1/ddns_script/internal/secret"
 )
 
 func storeToken(cfg *config.Config, token string) error {
@@ -273,8 +273,8 @@ Windows:
 package service
 
 import (
-    "github.com/nacho/ddns_script/internal/config"
-    "github.com/nacho/ddns_script/internal/secret"
+    "github.com/vazcooo1/ddns_script/internal/config"
+    "github.com/vazcooo1/ddns_script/internal/secret"
 )
 
 func loadToken(cfg *config.Config) (string, error) {
@@ -290,8 +290,8 @@ Linux:
 package service
 
 import (
-    "github.com/nacho/ddns_script/internal/config"
-    "github.com/nacho/ddns_script/internal/secret"
+    "github.com/vazcooo1/ddns_script/internal/config"
+    "github.com/vazcooo1/ddns_script/internal/secret"
 )
 
 func loadToken(cfg *config.Config) (string, error) {

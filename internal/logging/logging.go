@@ -9,7 +9,7 @@ import (
 
 	"gopkg.in/natefinch/lumberjack.v2"
 
-	"github.com/nacho/ddns_script/internal/config"
+	"github.com/vazcooo1/ddns_script/internal/config"
 )
 
 // Setup returns a slog.Logger that writes to a rotating file and stderr.

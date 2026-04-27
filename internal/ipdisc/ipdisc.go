@@ -130,7 +130,7 @@ func fetchOne(ctx context.Context, c *http.Client, url string, family Family) (s
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("User-Agent", "ddns-service/1.0 (+https://github.com/nacho/ddns_script)")
+	req.Header.Set("User-Agent", "ddns-service/1.0 (+https://github.com/vazcooo1/ddns_script)")
 	req.Header.Set("Accept", "text/plain")
 	resp, err := c.Do(req)
 	if err != nil {

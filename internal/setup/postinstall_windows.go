@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/nacho/ddns_script/internal/config"
+	"github.com/vazcooo1/ddns_script/internal/config"
 )
 
 func printPostInstall() {

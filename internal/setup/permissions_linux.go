@@ -8,7 +8,7 @@ import (
 	"os/user"
 	"strconv"
 
-	"github.com/nacho/ddns_script/internal/config"
+	"github.com/vazcooo1/ddns_script/internal/config"
 )
 
 // fixSetupPermissions ensures the files setup just wrote are readable by the

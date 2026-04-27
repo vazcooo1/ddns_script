@@ -7,11 +7,11 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/nacho/ddns_script/internal/cloudflare"
-	"github.com/nacho/ddns_script/internal/config"
-	"github.com/nacho/ddns_script/internal/ipdisc"
-	"github.com/nacho/ddns_script/internal/netwatch"
-	"github.com/nacho/ddns_script/internal/state"
+	"github.com/vazcooo1/ddns_script/internal/cloudflare"
+	"github.com/vazcooo1/ddns_script/internal/config"
+	"github.com/vazcooo1/ddns_script/internal/ipdisc"
+	"github.com/vazcooo1/ddns_script/internal/netwatch"
+	"github.com/vazcooo1/ddns_script/internal/state"
 )
 
 // Service bundles the decrypted token, Cloudflare client, and IP discoverer.

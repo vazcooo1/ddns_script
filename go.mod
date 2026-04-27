@@ -1,4 +1,4 @@
-module github.com/nacho/ddns_script
+module github.com/vazcooo1/ddns_script
 
 go 1.26.2
 

@@ -564,8 +564,8 @@ package setup
 import (
 	"fmt"
 
-	"github.com/nacho/ddns_script/internal/config"
-	"github.com/nacho/ddns_script/internal/secret"
+	"github.com/vazcooo1/ddns_script/internal/config"
+	"github.com/vazcooo1/ddns_script/internal/secret"
 )
 
 // storeToken encrypts plaintext via DPAPI and embeds the base64 blob in cfg.
@@ -589,8 +589,8 @@ package setup
 import (
 	"fmt"
 
-	"github.com/nacho/ddns_script/internal/config"
-	"github.com/nacho/ddns_script/internal/secret"
+	"github.com/vazcooo1/ddns_script/internal/config"
+	"github.com/vazcooo1/ddns_script/internal/secret"
 )
 
 // storeToken on Linux currently goes through the legacy stub. Task 8 replaces
@@ -619,7 +619,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/nacho/ddns_script/internal/config"
+	"github.com/vazcooo1/ddns_script/internal/config"
 )
 
 func printPostInstall() {
@@ -722,8 +722,8 @@ git commit -m "Move setup token-store and post-install message behind platform h
 package service
 
 import (
-	"github.com/nacho/ddns_script/internal/config"
-	"github.com/nacho/ddns_script/internal/secret"
+	"github.com/vazcooo1/ddns_script/internal/config"
+	"github.com/vazcooo1/ddns_script/internal/secret"
 )
 
 func loadToken(cfg *config.Config) (string, error) {
@@ -739,8 +739,8 @@ func loadToken(cfg *config.Config) (string, error) {
 package service
 
 import (
-	"github.com/nacho/ddns_script/internal/config"
-	"github.com/nacho/ddns_script/internal/secret"
+	"github.com/vazcooo1/ddns_script/internal/config"
+	"github.com/vazcooo1/ddns_script/internal/secret"
 )
 
 // loadToken on Linux currently goes through the legacy stub. Task 8 replaces
@@ -1134,8 +1134,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/nacho/ddns_script/internal/config"
-	"github.com/nacho/ddns_script/internal/secret"
+	"github.com/vazcooo1/ddns_script/internal/config"
+	"github.com/vazcooo1/ddns_script/internal/secret"
 )
 
 func storeToken(cfg *config.Config, plaintext string) error {
@@ -1158,8 +1158,8 @@ func storeToken(cfg *config.Config, plaintext string) error {
 package service
 
 import (
-	"github.com/nacho/ddns_script/internal/config"
-	"github.com/nacho/ddns_script/internal/secret"
+	"github.com/vazcooo1/ddns_script/internal/config"
+	"github.com/vazcooo1/ddns_script/internal/secret"
 )
 
 func loadToken(_ *config.Config) (string, error) {
@@ -1490,7 +1490,7 @@ Tested on Pop!_OS 22.04+ / Ubuntu 22.04+. Requires Go ≥ 1.26 and systemd ≥ 2
 ### Install
 
 ```bash
-git clone https://github.com/nacho/ddns_script
+git clone https://github.com/vazcooo1/ddns_script
 cd ddns_script
 sudo ./scripts/install.sh
 ```

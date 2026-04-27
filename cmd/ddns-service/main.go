@@ -11,10 +11,10 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/nacho/ddns_script/internal/config"
-	"github.com/nacho/ddns_script/internal/logging"
-	"github.com/nacho/ddns_script/internal/service"
-	"github.com/nacho/ddns_script/internal/setup"
+	"github.com/vazcooo1/ddns_script/internal/config"
+	"github.com/vazcooo1/ddns_script/internal/logging"
+	"github.com/vazcooo1/ddns_script/internal/service"
+	"github.com/vazcooo1/ddns_script/internal/setup"
 )
 
 var (

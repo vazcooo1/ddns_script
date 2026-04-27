@@ -40,7 +40,7 @@ Tested on Pop!_OS 22.04+ / Windows 11. Other systemd ≥ 250 distros should work
 **From source** (recommended while there are no signed releases):
 
 ```bash
-git clone https://github.com/nacho/ddns_script
+git clone https://github.com/vazcooo1/ddns_script
 cd ddns_script
 sudo ./scripts/install.sh
 sudo ddns-service setup
@@ -53,7 +53,7 @@ sudo journalctl -u ddns-service -f
 ```bash
 # Replace VERSION with the tag you want
 VERSION=v0.1.0
-curl -LO "https://github.com/nacho/ddns_script/releases/download/${VERSION}/ddns-service-linux-amd64.tar.gz"
+curl -LO "https://github.com/vazcooo1/ddns_script/releases/download/${VERSION}/ddns-service-linux-amd64.tar.gz"
 tar xzf "ddns-service-linux-amd64.tar.gz"
 sudo install -m 0755 ddns-service /usr/local/bin/
 # Pull the install scripts + unit template from the same release tarball, or clone the repo
@@ -63,7 +63,7 @@ sudo ./scripts/install.sh   # detects existing binary and skips the build step
 ### Windows
 
 ```powershell
-git clone https://github.com/nacho/ddns_script
+git clone https://github.com/vazcooo1/ddns_script
 cd ddns_script
 go build -o ddns-service.exe ./cmd/ddns-service
 # or grab ddns-service-windows-amd64.zip from a release

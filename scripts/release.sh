@@ -10,13 +10,15 @@
 # What it does:
 #   1. Validates the version arg (vMAJOR.MINOR.PATCH[-suffix]).
 #   2. Pre-flight: on main branch, working tree clean (or --commit-pending),
-#      `gh` authenticated, `go` ≥ 1.26.
+#      `go` ≥ 1.26. (`gh` is optional — used only for upload.)
 #   3. Runs `go test ./...` and `GOOS=windows go vet ./...`.
 #   4. Builds three binaries with -ldflags: linux/amd64, linux/arm64, windows/amd64.
 #   5. Tars/zips them with the install scripts + unit template.
 #   6. Computes SHA-256 sums.
 #   7. Creates and pushes the git tag.
-#   8. Creates the GitHub release and uploads assets.
+#   8. If `gh` CLI is installed AND authenticated: creates the GitHub release
+#      and uploads assets. Otherwise: prints the URL to upload assets
+#      manually via the web UI.
 #
 # Binaries are NOT committed to git. They live as GitHub Release assets.
 
@@ -61,14 +63,22 @@ need git
 need tar
 need zip
 need sha256sum
-$DRY_RUN || need gh
 
 GO_OK=$(go version | awk '{print $3}' | sed 's/go//' | awk -F. '{ if ($1>1 || ($1==1 && $2>=26)) print "ok" }')
 [[ "$GO_OK" == "ok" ]] || { echo "go >= 1.26 required" >&2; exit 1; }
 
-if ! $DRY_RUN; then
-    gh auth status >/dev/null 2>&1 || { echo "gh not authenticated — run: gh auth login" >&2; exit 1; }
+# gh is optional — only used to auto-upload release assets.
+HAVE_GH=false
+if ! $DRY_RUN && command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
+    HAVE_GH=true
 fi
+
+# Resolve the GitHub URL of origin so we can print a useful upload link
+# when gh isn't available. Accepts both git@github.com:user/repo.git and
+# https://github.com/user/repo.git.
+GH_URL=$(git remote get-url origin 2>/dev/null | \
+    sed -E -e 's#^git@github\.com:#https://github.com/#' \
+           -e 's#\.git$##' || true)
 
 # --- branch + tree state -----------------------------------------------------
 
@@ -176,7 +186,7 @@ Built from commit \`$COMMIT\` on $BUILT.
 ### Linux
 
 \`\`\`bash
-curl -L https://github.com/nacho/ddns_script/releases/download/$VERSION/ddns-service-linux-amd64.tar.gz | tar xz
+curl -L https://github.com/vazcooo1/ddns_script/releases/download/$VERSION/ddns-service-linux-amd64.tar.gz | tar xz
 cd ddns-service-linux-$VERSION
 sudo ./scripts/install.sh
 sudo ddns-service setup
@@ -195,17 +205,38 @@ sha256sum -c SHA256SUMS
 "
 
 if $NO_PUSH; then
-    echo ">> --no-push: skipping gh release create"
-    echo "   to publish later: gh release create $VERSION dist/$VERSION/*.tar.gz dist/$VERSION/*.zip dist/$VERSION/SHA256SUMS"
+    echo ">> --no-push: tag created locally; not publishing release."
+    echo "   when ready: push the tag, then upload these files via the GitHub web UI:"
+    ls "$DIST"/*.tar.gz "$DIST"/*.zip "$DIST"/SHA256SUMS
     exit 0
 fi
 
-gh release create "$VERSION" \
-    --title "$VERSION" \
-    --notes "$NOTES" \
-    "$DIST/ddns-service-linux-amd64.tar.gz" \
-    "$DIST/ddns-service-linux-arm64.tar.gz" \
-    "$DIST/ddns-service-windows-amd64.zip" \
-    "$DIST/SHA256SUMS"
+if $HAVE_GH; then
+    gh release create "$VERSION" \
+        --title "$VERSION" \
+        --notes "$NOTES" \
+        "$DIST/ddns-service-linux-amd64.tar.gz" \
+        "$DIST/ddns-service-linux-arm64.tar.gz" \
+        "$DIST/ddns-service-windows-amd64.zip" \
+        "$DIST/SHA256SUMS"
+    echo ">> Released $VERSION via gh CLI."
+else
+    cat <<EOF
 
-echo ">> Released $VERSION."
+>> Tag $VERSION pushed. The 'gh' CLI is not available, so the release page
+   was not created automatically. Finish in the browser:
+
+     1. Open: ${GH_URL:-https://github.com/<your-user>/<repo>}/releases/new?tag=$VERSION
+     2. Set release title: $VERSION
+     3. Paste these notes:
+
+----- copy below -----
+$NOTES
+----- copy above -----
+
+     4. Drag-and-drop these files into the asset uploader:
+EOF
+    ls "$DIST"/*.tar.gz "$DIST"/*.zip "$DIST"/SHA256SUMS
+    echo
+    echo "   Then click 'Publish release'."
+fi
