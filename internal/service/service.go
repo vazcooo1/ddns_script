@@ -163,6 +163,11 @@ func (s *Service) Test(ctx context.Context) error {
 // s.cfg (whichever have non-empty IDs), clears those IDs from cfg, and writes
 // cfg back to disk via config.Save. Returns nil if no IDs are set.
 //
+// Atomicity: config.Save is called after each successful delete, so a failure
+// on the second record leaves a recoverable on-disk state (the first id is
+// already cleared). Idempotency: a 404 from Cloudflare (cloudflare.ErrNotFound)
+// is treated as success — the record is gone, which is what the caller wants.
+//
 // Caller is responsible for any user confirmation; this method is non-interactive.
 func (s *Service) DeleteRecords(ctx context.Context, configPath string) error {
 	haveV4 := s.cfg.Cloudflare.RecordIDv4 != ""
@@ -171,21 +176,34 @@ func (s *Service) DeleteRecords(ctx context.Context, configPath string) error {
 		return nil
 	}
 	if haveV4 {
-		if err := s.cf.DeleteRecord(ctx, s.cfg.Cloudflare.ZoneID, s.cfg.Cloudflare.RecordIDv4); err != nil {
-			return fmt.Errorf("delete A: %w", err)
+		if err := s.deleteOne(ctx, configPath, "A", &s.cfg.Cloudflare.RecordIDv4); err != nil {
+			return err
 		}
-		s.logger.Info("A record deleted", "id", s.cfg.Cloudflare.RecordIDv4)
-		s.cfg.Cloudflare.RecordIDv4 = ""
 	}
 	if haveV6 {
-		if err := s.cf.DeleteRecord(ctx, s.cfg.Cloudflare.ZoneID, s.cfg.Cloudflare.RecordIDv6); err != nil {
-			return fmt.Errorf("delete AAAA: %w", err)
+		if err := s.deleteOne(ctx, configPath, "AAAA", &s.cfg.Cloudflare.RecordIDv6); err != nil {
+			return err
 		}
-		s.logger.Info("AAAA record deleted", "id", s.cfg.Cloudflare.RecordIDv6)
-		s.cfg.Cloudflare.RecordIDv6 = ""
 	}
+	return nil
+}
+
+// deleteOne deletes a single record by id, treats 404 as already-gone,
+// clears *idField, and persists the config before returning.
+func (s *Service) deleteOne(ctx context.Context, configPath, recordType string, idField *string) error {
+	id := *idField
+	err := s.cf.DeleteRecord(ctx, s.cfg.Cloudflare.ZoneID, id)
+	switch {
+	case err == nil:
+		s.logger.Info("record deleted", "type", recordType, "id", id)
+	case errors.Is(err, cloudflare.ErrNotFound):
+		s.logger.Info("record already gone", "type", recordType, "id", id)
+	default:
+		return fmt.Errorf("delete %s: %w", recordType, err)
+	}
+	*idField = ""
 	if err := config.Save(configPath, s.cfg); err != nil {
-		return fmt.Errorf("save config: %w", err)
+		return fmt.Errorf("save config after %s delete: %w", recordType, err)
 	}
 	return nil
 }

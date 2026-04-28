@@ -3,6 +3,7 @@ package cloudflare
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -159,6 +160,24 @@ func TestDeleteRecord(t *testing.T) {
 
 	if err := newTestClient(srv).DeleteRecord(context.Background(), "zid", "rid"); err != nil {
 		t.Fatalf("DeleteRecord: %v", err)
+	}
+}
+
+func TestDeleteRecordReturnsErrNotFoundOn404(t *testing.T) {
+	// Cloudflare returns 404 when a record id is unknown (e.g. it was already
+	// deleted in a prior partial run). DeleteRecord must report this as a
+	// distinguishable sentinel so callers can treat it as idempotent success.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		jsonBody(t, w, 404, map[string]any{
+			"success": false,
+			"errors":  []map[string]any{{"code": 81044, "message": "Record not found."}},
+		})
+	}))
+	defer srv.Close()
+
+	err := newTestClient(srv).DeleteRecord(context.Background(), "zid", "missing-rid")
+	if !errors.Is(err, ErrNotFound) {
+		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
 

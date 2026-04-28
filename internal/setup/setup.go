@@ -19,11 +19,45 @@ import (
 
 const banner = `ddns-service — Cloudflare Dynamic DNS`
 
+// recordRollback tracks DNS records that setup created in this run so they
+// can be deleted from Cloudflare if a later step (token storage, config save)
+// fails. Updated existing records are *not* tracked — those existed before
+// setup and shouldn't be removed on rollback.
+type recordRollback struct {
+	cf     *cloudflare.Client
+	zoneID string
+	ids    []string
+}
+
+func (r *recordRollback) trackCreated(id string) {
+	if id != "" {
+		r.ids = append(r.ids, id)
+	}
+}
+
+// run deletes every tracked record id, best-effort. Uses a fresh context so
+// shutdown cleanup still runs after the parent ctx is cancelled.
+func (r *recordRollback) run() {
+	if len(r.ids) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	for _, id := range r.ids {
+		_ = r.cf.DeleteRecord(ctx, r.zoneID, id)
+	}
+}
+
 // Run is the interactive wizard. It walks the user through collecting a
 // Cloudflare token, choosing a zone/record, and then — crucially — discovers
 // the current public IP before creating the record, because Cloudflare
 // rejects placeholder IPs (0.0.0.0 / ::) on proxied records.
-func Run(ctx context.Context, configPath string) error {
+//
+// Atomicity: any DNS records created during the wizard are tracked in a
+// rollback ledger; if a later step (token storage, config save) fails, those
+// records are deleted before Run returns, so the user isn't left with
+// orphaned records nobody knows about.
+func Run(ctx context.Context, configPath string) (err error) {
 	fmt.Println(banner)
 	fmt.Println()
 	fmt.Println("This wizard will ask for your Cloudflare API token and zone/record details,")
@@ -57,6 +91,14 @@ func Run(ctx context.Context, configPath string) error {
 	}
 	fmt.Printf("  token verified (id=%s)\n\n", tv.ID)
 
+	rollback := &recordRollback{cf: cf}
+	defer func() {
+		if err != nil && len(rollback.ids) > 0 {
+			fmt.Printf("  setup failed; rolling back %d created record(s)\n", len(rollback.ids))
+			rollback.run()
+		}
+	}()
+
 	var zoneName, zoneID string
 	for {
 		zoneName, err = readLine(in, "Cloudflare zone (e.g. example.com): ", "")
@@ -76,6 +118,7 @@ func Run(ctx context.Context, configPath string) error {
 			continue
 		}
 		zoneID = zs[0].ID
+		rollback.zoneID = zoneID
 		fmt.Printf("  zone %s → id %s\n\n", zs[0].Name, zoneID)
 		break
 	}
@@ -94,7 +137,7 @@ func Run(ctx context.Context, configPath string) error {
 		if recordName == "" {
 			continue
 		}
-		if !strings.HasSuffix(recordName, zoneName) {
+		if !recordInZone(recordName, zoneName) {
 			fmt.Printf("  record %q must be inside zone %q — try again\n", recordName, zoneName)
 			continue
 		}
@@ -186,15 +229,23 @@ func Run(ctx context.Context, configPath string) error {
 	var recordIDv4, recordIDv6 string
 	var dnsIPv4, dnsIPv6 string
 	if enableV4 {
-		recordIDv4, dnsIPv4, err = resolveOrCreate(ctx, cf, zoneID, recordName, "A", curV4, ttl, proxied)
+		var created bool
+		recordIDv4, dnsIPv4, created, err = resolveOrCreate(ctx, cf, zoneID, recordName, "A", curV4, ttl, proxied)
 		if err != nil {
 			return err
 		}
+		if created {
+			rollback.trackCreated(recordIDv4)
+		}
 	}
 	if enableV6 {
-		recordIDv6, dnsIPv6, err = resolveOrCreate(ctx, cf, zoneID, recordName, "AAAA", curV6, ttl, proxied)
+		var created bool
+		recordIDv6, dnsIPv6, created, err = resolveOrCreate(ctx, cf, zoneID, recordName, "AAAA", curV6, ttl, proxied)
 		if err != nil {
 			return err
+		}
+		if created {
+			rollback.trackCreated(recordIDv6)
 		}
 	}
 
@@ -237,38 +288,39 @@ func Run(ctx context.Context, configPath string) error {
 }
 
 // resolveOrCreate either finds an existing record (updating it if stale) or
-// creates a new one, always with a real IP. Returns the record ID and the
-// content now in DNS.
+// creates a new one, always with a real IP. Returns the record ID, the
+// content now in DNS, and `created=true` only if a new record was POSTed —
+// the caller uses that flag to decide what to roll back on later failure.
 func resolveOrCreate(
 	ctx context.Context,
 	cf *cloudflare.Client,
 	zoneID, recordName, recordType, desired string,
 	ttl int, proxied bool,
-) (recordID, nowInDNS string, err error) {
+) (recordID, nowInDNS string, created bool, err error) {
 	rs, err := cf.ListRecords(ctx, zoneID, recordName, recordType)
 	if err != nil {
-		return "", "", fmt.Errorf("list %s records: %w", recordType, err)
+		return "", "", false, fmt.Errorf("list %s records: %w", recordType, err)
 	}
 	if len(rs) > 0 {
 		r := rs[0]
 		if r.Content == desired {
 			fmt.Printf("  %s %s already current at %s (id=%s)\n", recordType, r.Name, r.Content, r.ID)
-			return r.ID, r.Content, nil
+			return r.ID, r.Content, false, nil
 		}
 		fmt.Printf("  existing %s %s is stale (%s → %s); updating\n", recordType, r.Name, r.Content, desired)
 		if _, uerr := cf.UpdateRecord(ctx, zoneID, r.ID, cloudflare.UpdateRecordInput{Content: desired}); uerr != nil {
-			return "", "", fmt.Errorf("update %s: %w", recordType, uerr)
+			return "", "", false, fmt.Errorf("update %s: %w", recordType, uerr)
 		}
-		return r.ID, desired, nil
+		return r.ID, desired, false, nil
 	}
 	fmt.Printf("  creating %s %s → %s (proxied=%v, ttl=%d)\n", recordType, recordName, desired, proxied, ttl)
 	r, cerr := cf.CreateRecord(ctx, zoneID, cloudflare.CreateRecordInput{
 		Type: recordType, Name: recordName, Content: desired, TTL: ttl, Proxied: proxied,
 	})
 	if cerr != nil {
-		return "", "", fmt.Errorf("create %s: %w", recordType, cerr)
+		return "", "", false, fmt.Errorf("create %s: %w", recordType, cerr)
 	}
-	return r.ID, desired, nil
+	return r.ID, desired, true, nil
 }
 
 func readPassword(prompt string) (string, error) {
@@ -300,6 +352,18 @@ func readLine(in *bufio.Reader, prompt, defaultVal string) (string, error) {
 		return defaultVal, nil
 	}
 	return line, nil
+}
+
+// recordInZone returns true iff record equals zone or is a strict subdomain
+// of zone. Plain HasSuffix would accept "evilexample.com" for zone "example.com".
+func recordInZone(record, zone string) bool {
+	if record == "" || zone == "" {
+		return false
+	}
+	if record == zone {
+		return true
+	}
+	return strings.HasSuffix(record, "."+zone)
 }
 
 func readYesNo(in *bufio.Reader, prompt string, defaultYes bool) (bool, error) {
