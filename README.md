@@ -289,9 +289,3 @@ If you need a different provider, the `internal/cloudflare` package is small and
 - Token never appears in logs.
 - On Linux, the token file at `/etc/ddns-service/credentials/cf_token.cred` is a `systemd-creds` ciphertext, host-bound (TPM2 when present, else `/var/lib/systemd/credential.secret`). Cloning the disk to another host invalidates it.
 - On Windows, the token blob in `config.yaml` is encrypted with `CRYPTPROTECT_LOCAL_MACHINE`, so any process running as any user on this PC can decrypt it. This is an intentional tradeoff so the NSSM-hosted service (Local System) can decrypt a config written by the interactive setup user. Do not use this build on a shared Windows host with non-trusted local accounts.
-
----
-
-## License
-
-Add a `LICENSE` file before publishing. Recommended: MIT or Apache-2.0.
