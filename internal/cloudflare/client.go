@@ -15,6 +15,11 @@ import (
 
 const DefaultBaseURL = "https://api.cloudflare.com/client/v4"
 
+// ErrNotFound is returned by DeleteRecord (and other lookups) when Cloudflare
+// responds 404. Callers can use errors.Is to treat the operation as a no-op,
+// which is what `delete-records` wants when retrying after a partial failure.
+var ErrNotFound = errors.New("cloudflare: not found")
+
 type Client struct {
 	token     string
 	http      *http.Client
@@ -204,6 +209,9 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 			lastErr = fmt.Errorf("%d server error: %s", resp.StatusCode, firstN(string(respBody), 200))
 			sleep(ctx, backoff(c.baseDelay, attempt))
 			continue
+		}
+		if resp.StatusCode == http.StatusNotFound {
+			return ErrNotFound
 		}
 
 		var env envelope

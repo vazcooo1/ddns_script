@@ -159,7 +159,28 @@ func fetchOne(ctx context.Context, c *http.Client, url string, family Family) (s
 	if family == FamilyV6 && is4 {
 		return "", fmt.Errorf("expected IPv6 got %q", s)
 	}
+	if !isPubliclyRoutable(ip) {
+		return "", fmt.Errorf("non-public address %q", ip.String())
+	}
 	return ip.String(), nil
+}
+
+// isPubliclyRoutable rejects addresses we should never write into a public
+// DNS record: loopback, RFC1918 / ULA, link-local, unspecified, multicast.
+// Documentation ranges (TEST-NET) are accepted because Go's stdlib doesn't
+// classify them as private and they're commonly used in test fixtures.
+func isPubliclyRoutable(ip net.IP) bool {
+	switch {
+	case ip.IsUnspecified(),
+		ip.IsLoopback(),
+		ip.IsPrivate(),
+		ip.IsLinkLocalUnicast(),
+		ip.IsLinkLocalMulticast(),
+		ip.IsMulticast(),
+		ip.IsInterfaceLocalMulticast():
+		return false
+	}
+	return true
 }
 
 func firstN(s string, n int) string {

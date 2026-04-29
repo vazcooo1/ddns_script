@@ -79,6 +79,59 @@ func TestAllProvidersFail(t *testing.T) {
 	}
 }
 
+func TestNonGlobalIPv4Rejected(t *testing.T) {
+	// A misbehaving provider returning loopback / RFC1918 / link-local /
+	// unspecified must not be promoted to "public IP" — those would replace
+	// the user's Cloudflare record with an unreachable target.
+	bogus := []string{
+		"127.0.0.1",      // loopback
+		"10.0.0.1",       // RFC1918
+		"172.16.0.1",     // RFC1918
+		"192.168.1.1",    // RFC1918
+		"169.254.169.254", // link-local (cloud metadata)
+		"0.0.0.0",        // unspecified
+		"224.0.0.1",      // multicast
+	}
+	for _, ip := range bogus {
+		t.Run(ip, func(t *testing.T) {
+			a := httptest.NewServer(handler(ip+"\n", 200))
+			b := httptest.NewServer(handler(ip+"\n", 200))
+			defer a.Close()
+			defer b.Close()
+
+			d := &Discoverer{Client: a.Client(), Timeout: 2 * time.Second}
+			got, err := d.Discover(context.Background(), []string{a.URL, b.URL}, FamilyV4)
+			if err == nil {
+				t.Errorf("Discover returned %q for non-global %q; want error", got, ip)
+			}
+		})
+	}
+}
+
+func TestNonGlobalIPv6Rejected(t *testing.T) {
+	bogus := []string{
+		"::1",        // loopback
+		"fe80::1",    // link-local
+		"fc00::1",    // unique local (RFC4193, IsPrivate)
+		"::",         // unspecified
+		"ff02::1",    // link-local multicast
+	}
+	for _, ip := range bogus {
+		t.Run(ip, func(t *testing.T) {
+			a := httptest.NewServer(handler(ip+"\n", 200))
+			b := httptest.NewServer(handler(ip+"\n", 200))
+			defer a.Close()
+			defer b.Close()
+
+			d := &Discoverer{Client: a.Client(), Timeout: 2 * time.Second}
+			got, err := d.Discover(context.Background(), []string{a.URL, b.URL}, FamilyV6)
+			if err == nil {
+				t.Errorf("Discover returned %q for non-global %q; want error", got, ip)
+			}
+		})
+	}
+}
+
 func TestWrongFamilyFiltered(t *testing.T) {
 	// Server returns an IPv6 address when we asked for IPv4 — should be filtered.
 	a := httptest.NewServer(handler("2001:db8::1\n", 200))
